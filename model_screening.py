@@ -2,6 +2,7 @@
 """Generate static 3D model screening from initialized Yambo 5.3 SAVE.
 Requires numpy and netCDF4. Initial supported target: Yambo 5.3.0
 implementation based on dielectric model of Cappellini et al., Phys. Rev. B 47, 9892–9895 (1993).
+
 @Author: Surender Kumar, surender.kumar@uni-jena.de
 """
 import argparse
@@ -16,7 +17,7 @@ except ImportError:
 import numpy as np
 
 BOHR_ANG = 0.529177210903
-HA2EV = 27.2113834  # Yambo r23927 mod_units.F
+HA2EV = 27.2113834  # Yambo mod_units.F
 
 
 def epsilon_3d(Q, kappa, density, alpha=1.5, constant=False):
@@ -70,7 +71,7 @@ def read_config(path):
 
 
 def read_save(save, ng, Dataset):
-    # io_DB1.F and io_QINDX.F at revision 1730222ea.
+    # io_DB1.F and io_QINDX.F yambo.
     with Dataset(str(save/'ns.db1')) as d:
         d.set_auto_maskandscale(False)
         dim = np.asarray(d['DIMENSIONS'][:], dtype=float).ravel()
@@ -133,7 +134,7 @@ def put_string(db, name, s):
 
 
 def write_header(path, c, m, Dataset):
-    # io_header.F / variables_X.F / io_X.F, exact r23927 layout.
+    # io_header.F / variables_X.F / io_X.F, yamboo.
     ng = len(m['g'])
     with Dataset(str(path), 'w', format='NETCDF4_CLASSIC') as db:
         for name, value in {
@@ -168,7 +169,7 @@ def write_fragment(path, iq, diag, compression, Dataset):
         for name, n in zip(dims, (1,ng,ng,2)):
             if name not in db.dimensions:
                 db.createDimension(name, n)
-        # Explicit zeros (no masked fill values), bounded temporary storage.
+        # Explicit zeros (no masked fill values)
         rows = min(ng, max(1, 2**20//max(ng,1)))
         var = db.createVariable(f'X_Q_{iq}', 'f4', dims, zlib=bool(compression),
                                 complevel=compression, chunksizes=(1,min(rows,128),min(ng,128),2))
