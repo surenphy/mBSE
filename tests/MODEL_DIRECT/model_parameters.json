@@ -1,0 +1,15 @@
+{
+  "material": "Si",
+  "save": "/mnt/ceph-hdd/workspaces/ws/thp00002/u25754-u25754/yambo_test/unitcell/Si_8x8x8/test_new/mBSE/SAVE",
+  "output": "/mnt/ceph-hdd/workspaces/ws/thp00002/u25754-u25754/yambo_test/unitcell/Si_8x8x8/test_new/mBSE/MODEL_DIRECT",
+  "ngvectors": 59,
+  "kappa": 11.3,
+  "density_ang3": 0.2,
+  "alpha": 1.5,
+  "constant": false,
+  "xc_label": "Perdew, Burke & Ernzerhof(X)+Perdew, Burke & Ernzerhof(C)",
+  "compression": 0,
+  "nq": 29,
+  "yambo_revision": 23927,
+  "source": "initialized SAVE (no RPA)"
+}

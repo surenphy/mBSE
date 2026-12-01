@@ -1,0 +1,13 @@
+[screening]
+material = "Si"
+save = "SAVE"
+output = "MODEL_DIRECT"
+ngvectors = 59
+kappa = 11.3
+density_ang3 = 0.20
+alpha = 1.5
+constant = false
+# Match the DFT XC description in your Yambo report.
+xc_label = "Perdew, Burke & Ernzerhof(X)+Perdew, Burke & Ernzerhof(C)"
+# Start with uncompressed files for MPI-HDF5 compatibility; 1-9 enable compression.
+compression = 0
