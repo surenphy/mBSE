@@ -1,6 +1,6 @@
 # mBSE
 
-Analytical, diagonal dielectric screening for bulk Bethe–Salpeter equation (BSE) calculations with Yambo.
+Analytical, diagonal dielectric screening for bulk Bethe–Salpeter equation (BSE) calculations with Yambo, based on the dielectric model of Cappellini et al., [*Phys. Rev. B* **47**, 9892–9895 (1993)](https://doi.org/10.1103/PhysRevB.47.9892).
 
 **Workflow:** DFT → `p2y` → Yambo initialization → mBSE → Yambo BSE. No RPA screening calculation or template is required.
 
