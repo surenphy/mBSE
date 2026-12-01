@@ -94,8 +94,9 @@ def read_save(save, ng, Dataset):
         raise ValueError(f'Untested Yambo schema: {version}, revision {revision}')
     if len(dim) < 17 or serial != int(dim[0]) or tuple(spin) != (int(dim[12]), int(dim[11])):
         raise ValueError('SAVE DB1 and kindx serial/spin metadata disagree')
-    if tuple(spin) != (1, 1) or abs(dim[13]) > 1e-8:
-        raise ValueError('Initial direct writer supports nonmagnetic, zero-temperature systems only')
+    # Yambo SPIN_VARS = (n_sp_pol, n_spinor). Allow scalar and SOC spinors.
+    if tuple(spin) not in ((1, 1), (1, 2)) or abs(dim[13]) > 1e-8:
+        raise ValueError(f'Require one spin polarization, one or two spinor components, and zero temperature; SPIN_VARS={tuple(spin)}, temperature={dim[13]}')
     if not uniform or nk != int(dim[6]) or min(nk, nkbz, nq, nqbz, wf) < 1:
         raise ValueError('Require initialized full uniform grids')
     if alat.shape != (3,) or not np.all(np.isfinite(alat)) or np.any(alat <= 0):
