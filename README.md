@@ -1,89 +1,63 @@
 # mBSE
 
-Model dielectric screening for bulk Bethe–Salpeter equation (BSE) calculations with Yambo. The current implementation supports static, diagonal Cappellini and constant dielectric screening in 3D periodic systems.
+Analytical, diagonal dielectric screening for bulk Bethe–Salpeter equation (BSE) calculations with Yambo.
+
+**RPA-free workflow:** DFT → `p2y` → Yambo initialization → mBSE → Yambo BSE. No RPA screening calculation or `ndb.em1s` template is required by the direct generator.
 
 ## Requirements
 
-- Quantum ESPRESSO and Yambo (workflow tested with Yambo 5.3).
-- Python 3.11+ (or older supported Python with `tomli` installed).
-- `pip install numpy netCDF4`
+- Quantum ESPRESSO, Yambo 5.3.0 revision 23927 (the current direct-writer schema target).
+- Python 3.11+ (older versions require `tomli`), NumPy and netCDF4: `pip install numpy netCDF4`.
+- Initial scope: untruncated, nonmagnetic, zero-temperature 3D insulators on full uniform k/q grids, default gauge. SOC, metals and reduced-dimensional screening are not yet supported by the direct writer.
 
-## Example: bulk silicon
+**Validation status:** the template-based model has been tested with Yambo on silicon. The new direct writer has passed local formula/configuration tests and synthetic database checks; real Yambo read-in and spectral regression are still pending. Do not treat it as a production-validated replacement until those pass.
 
-Run the following from the calculation directory, with `generate_model_screening.py` and `silicon.toml` available. Execute MPI calculations on allocated compute resources; adjust the number of ranks for your machine.
+## 1. Initialize Yambo
 
-### 1. Prepare Yambo
-
-Complete the QE SCF and NSCF calculations with the desired k-point mesh and sufficient bands. In the QE `prefix.save` directory, run `p2y` and move the resulting `SAVE` directory into your calculation directory. Initialize Yambo:
+Run QE SCF and NSCF, then `p2y` in the QE `prefix.save` directory. Move the resulting `SAVE` directory to the calculation directory and run Yambo setup:
 
 ```bash
 yambo
-grep "IBZ Q-points" r_setup*
+ls SAVE/ns.db1 SAVE/ndb.kindx
 ```
 
-### 2. Create a static screening template
+The direct generator reads the native G-vector order and lattice parameters from `ns.db1` and the q-point grid and compatibility metadata from `ndb.kindx`.
 
-```bash
-yambo -X s -V all -F screening.in
-```
+## 2. Configure and generate screening
 
-Edit `screening.in`. For the silicon example, use:
-
-```text
-NGsBlkXs= 59 RL
-
-% BndsRnXs
-  1 | 8 |
-%
-% DipBands
-  1 | 8 |
-%
-% QpntsRXs
-  1 | 29 |
-%
-```
-
-Here 29 is the number of irreducible q-points for the example 8×8×8 Si mesh; replace it with the actual number in your setup report. Include every q-point, use fragmented databases, and do not enable a spatial Coulomb cutoff.
-
-```bash
-export OMP_NUM_THREADS=1
-mpirun -np 8 yambo -F screening.in -J TEMPLATE_59_NEW -C TEMPLATE_59_NEW
-ls TEMPLATE_59_NEW/ndb.em1s_fragment_* | wc -l
-```
-
-The fragment count must match the number of irreducible q-points. Only a small band range is needed for this disposable template; it is not a converged RPA reference.
-
-### 3. Generate model screening
-
-Edit `silicon.toml` to specify the material parameters and paths:
+Copy `generate_model_screening_direct.py` and `silicon_direct.toml` to the calculation directory. Edit the TOML:
 
 ```toml
 [screening]
 material = "Si"
 save = "SAVE"
-template = "TEMPLATE_59_NEW"
-output = "MODEL_CAPPELLINI"
+output = "MODEL_DIRECT"
+ngvectors = 59
 kappa = 11.3
 density_ang3 = 0.20
 alpha = 1.5
 constant = false
+xc_label = "Perdew, Burke & Ernzerhof(X)+Perdew, Burke & Ernzerhof(C)"
+compression = 0
 ```
 
-`kappa` is the electronic dielectric constant and `density_ang3` is the valence electron density in electrons/Å³. Set `constant = true` for constant dielectric screening. Paths are relative to the TOML file.
+Use the actual complete G-shell size in Yambo, a material-specific electronic dielectric constant and valence density (electrons/Å³). Set `xc_label` to the DFT XC description in your Yambo report. For constant dielectric screening, set `constant = true`. Paths are relative to the TOML file.
 
 ```bash
-python generate_model_screening.py silicon.toml
+python generate_model_screening_direct.py silicon_direct.toml --check
+python generate_model_screening_direct.py silicon_direct.toml
+ls MODEL_DIRECT/ndb.em1s_fragment_* | wc -l
 ```
 
-The script generates `ndb.em1s` and its fragments in `MODEL_CAPPELLINI`, along with diagnostic and input files. The output directory must not already exist. The original databases are not modified.
+The output contains the static header, all q-point fragments and diagnostic files. The fragment count must equal the IBZ q-point count. The original SAVE is not modified; the output directory must not already exist. Start with `compression = 0` for MPI-HDF5 compatibility. Levels 1–9 enable compression; the matrix is still logically dense.
 
-### 4. Run model BSE
+## 3. Run BSE
 
 ```bash
-yambo -o b -k sex -y h -V all -F bse.in -J "BSE_MODEL,MODEL_CAPPELLINI"
+yambo -o b -k sex -y h -V all -F bse_direct.in -J "BSE_DIRECT,MODEL_DIRECT"
 ```
 
-Edit the generated `bse.in`, for example:
+Edit the generated file. For example, the preliminary silicon settings are:
 
 ```text
 BSENGexx= 15 Ry
@@ -105,17 +79,43 @@ WehDiag
 BEnSteps= 1000
 ```
 
-Use a screened-interaction cutoff no larger than the actual matrix size in the template. Set the desired quasiparticle correction (if any) consistently with the reference calculation. `WehDiag` enables diagonal screened-interaction handling.
+Use the same model parameters, BSE bands, scissor correction, Coulomb integration and other settings as any reference calculation. Do not request more screening G-vectors than generated. Run on allocated compute resources:
 
 ```bash
-mpirun -np 8 yambo -F bse.in -J "BSE_MODEL,MODEL_CAPPELLINI" -C BSE_MODEL
-grep -E 'RD.*ndb.em1s|Game Over' BSE_MODEL/r-*
+export OMP_NUM_THREADS=1
+mpirun -np 8 yambo -F bse_direct.in -J "BSE_DIRECT,MODEL_DIRECT" -C BSE_DIRECT
+grep -E 'RD.*ndb.em1s|Game Over' BSE_DIRECT/r-*
 ```
 
-The optical spectrum is written to `BSE_MODEL/o-BSE_MODEL.eps_q1_haydock_bse` (energy in column 1, imaginary dielectric function in column 2).
+Confirm Yambo reads the new model header and fragments without incompatibility errors. The spectrum is written to `BSE_DIRECT/o-BSE_DIRECT.eps_q1_haydock_bse` (energy in column 1, Im ε in column 2).
+
+## 4. Regression test (development only)
+
+Run the synthetic tests in the repository:
+
+```bash
+python -m unittest -v test_direct.py
+```
+
+If an existing template-based **model** database is available, compare its matrices against the direct output:
+
+```bash
+python compare_direct.py MODEL_CAPPELLINI MODEL_DIRECT
+```
+
+Optionally compare the spectra from identical BSE inputs:
+
+```bash
+python compare_direct.py MODEL_CAPPELLINI MODEL_DIRECT --spectra \
+  BSE_MODEL/o-BSE_MODEL.eps_q1_haydock_bse \
+  BSE_DIRECT/o-BSE_DIRECT.eps_q1_haydock_bse
+```
+
+This comparison is optional for users and requires no new RPA calculation. The original `generate_model_screening.py` and `silicon.toml` are retained as the legacy template-based reference.
 
 ## Notes
 
-- The numerical parameters above are starting values, not converged settings. Converge k-points, BSE bands, screening/exchange cutoffs and Coulomb integration for quantitative results.
-- The current implementation requires a compatible static RPA template and retains its dense database format.
+- Converge k-points, BSE bands, direct/exchange cutoffs and Coulomb integration for quantitative predictions. The example is not converged.
+- The direct generator evaluates only the diagonal model entries; standard Yambo still expects a dense logical NetCDF matrix, so writing and reading remain quadratic in the screening G count.
 - Use fresh BSE output directories when changing parameters or screening models to avoid reusing old kernels.
+- Schema reference: Yambo source commit [1730222ea](https://github.com/yambo-code/yambo/tree/1730222ea), especially `src/io/io_DB1.F`, `io_QINDX.F`, `io_header.F`, `variables_X.F` and `io_X.F`.
