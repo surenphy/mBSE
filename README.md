@@ -2,15 +2,14 @@
 
 Analytical, diagonal dielectric screening for bulk Bethe–Salpeter equation (BSE) calculations with Yambo.
 
-**RPA-free workflow:** DFT → `p2y` → Yambo initialization → mBSE → Yambo BSE. No RPA screening calculation or `ndb.em1s` template is required by the direct generator.
+**Workflow:**  DFT → `p2y` → Yambo initialization → mBSE → Yambo BSE. 
 
 ## Requirements
 
-- Quantum ESPRESSO, Yambo 5.3.0 revision 23927 (the current direct-writer schema target).
+- Quantum ESPRESSO, Yambo 5.3.0.
 - Python 3.11+ (older versions require `tomli`), NumPy and netCDF4: `pip install numpy netCDF4`.
-- Initial scope: untruncated, nonmagnetic, zero-temperature 3D insulators on full uniform k/q grids, default gauge. SOC, metals and reduced-dimensional screening are not yet supported by the direct writer.
+- Initial scope: untruncated, nonmagnetic, zero-temperature 3D insulators on full uniform k/q grids, default gauge. SOC, metals and reduced-dimensional screening are not yet supported.
 
-**Validation status:** the template-based model has been tested with Yambo on silicon. The new direct writer has passed local formula/configuration tests and synthetic database checks; real Yambo read-in and spectral regression are still pending. Do not treat it as a production-validated replacement until those pass.
 
 ## 1. Initialize Yambo
 
