@@ -8,7 +8,7 @@ Analytical, diagonal dielectric screening for bulk Bethe–Salpeter equation (BS
 
 - Quantum ESPRESSO, Yambo 5.3.0.
 - Python 3.11+ (older versions require `tomli`), NumPy and netCDF4: `pip install numpy netCDF4`.
-- Initial scope: untruncated, nonmagnetic, zero-temperature 3D insulators on full uniform k/q grids, default gauge. SOC, metals and reduced-dimensional screening are not yet supported.
+- Initial scope: untruncated, nonmagnetic, zero-temperature 3D insulators on full uniform k/q grids, default gauge. Scalar and two-component SOC spinor databases are accepted; SOC integration is not yet validated. Magnetic systems, metals and reduced-dimensional screening are not supported.
 
 
 ## 1. Initialize Yambo
