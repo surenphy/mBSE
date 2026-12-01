@@ -96,28 +96,6 @@ Confirm Yambo reads the new model header and fragments without incompatibility e
 
 The 8×8×8 silicon benchmark (29 irreducible q-points, 59 screening G-vectors) reproduced the template-based model exactly: maximum screening matrix difference = 0, spectral RMSE = 0, and absorption peak = 4.024024 eV. The successful run used BSE bands 2–7 and dipole bands 1–7. The cause of the earlier dipole calculation issue is unresolved.
 
-Run the synthetic tests in the repository:
-
-```bash
-python -m unittest -v test_direct.py
-```
-
-If an existing template-based **model** database is available, compare its matrices against the direct output:
-
-```bash
-python compare_direct.py MODEL_CAPPELLINI MODEL_DIRECT
-```
-
-Optionally compare the spectra from identical BSE inputs:
-
-```bash
-python compare_direct.py MODEL_CAPPELLINI MODEL_DIRECT --spectra \
-  BSE_MODEL/o-BSE_MODEL.eps_q1_haydock_bse \
-  BSE_DIRECT/o-BSE_DIRECT.eps_q1_haydock_bse
-```
-
-This comparison is optional for users and requires no new RPA calculation. The legacy template-based implementation is available in Git history; `model_screening.py` is the standalone RPA-free generator.
-
 ## Notes
 
 - Converge k-points, BSE bands, direct/exchange cutoffs and Coulomb integration for quantitative predictions. The example is not converged.
