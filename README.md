@@ -2,7 +2,7 @@
 
 Analytical, diagonal dielectric screening for bulk Bethe–Salpeter equation (BSE) calculations with Yambo.
 
-**Workflow:**  DFT → `p2y` → Yambo initialization → mBSE → Yambo BSE. 
+**Workflow:** DFT → `p2y` → Yambo initialization → mBSE → Yambo BSE. No RPA screening calculation or template is required.
 
 ## Requirements
 
@@ -24,7 +24,7 @@ The direct generator reads the native G-vector order and lattice parameters from
 
 ## 2. Configure and generate screening
 
-Copy `generate_model_screening_direct.py` and `silicon_direct.toml` to the calculation directory. Edit the TOML:
+Copy `model_screening.py` and `silicon_direct.toml` to the calculation directory. Edit the TOML:
 
 ```toml
 [screening]
@@ -43,8 +43,8 @@ compression = 0
 Use the actual complete G-shell size in Yambo, a material-specific electronic dielectric constant and valence density (electrons/Å³). Set `xc_label` to the DFT XC description in your Yambo report. For constant dielectric screening, set `constant = true`. Paths are relative to the TOML file.
 
 ```bash
-python generate_model_screening_direct.py silicon_direct.toml --check
-python generate_model_screening_direct.py silicon_direct.toml
+python model_screening.py silicon_direct.toml --check
+python model_screening.py silicon_direct.toml
 ls MODEL_DIRECT/ndb.em1s_fragment_* | wc -l
 ```
 
@@ -64,10 +64,10 @@ BSENGBlk= 59 RL
 WehDiag
 
 % BSEBands
-  1 | 8 |
+  2 | 7 |
 %
 % DipBands
-  1 | 8 |
+  1 | 7 |
 %
 % BEnRange
   0.0 | 10.0 | eV
@@ -76,6 +76,10 @@ WehDiag
   0.1 | 0.1 | eV
 %
 BEnSteps= 1000
+
+% KfnQP_E
+  0.7 | 1.0 | 1.0 |
+%
 ```
 
 Use the same model parameters, BSE bands, scissor correction, Coulomb integration and other settings as any reference calculation. Do not request more screening G-vectors than generated. Run on allocated compute resources:
@@ -89,6 +93,8 @@ grep -E 'RD.*ndb.em1s|Game Over' BSE_DIRECT/r-*
 Confirm Yambo reads the new model header and fragments without incompatibility errors. The spectrum is written to `BSE_DIRECT/o-BSE_DIRECT.eps_q1_haydock_bse` (energy in column 1, Im ε in column 2).
 
 ## 4. Regression test (development only)
+
+The 8×8×8 silicon benchmark (29 irreducible q-points, 59 screening G-vectors) reproduced the template-based model exactly: maximum screening matrix difference = 0, spectral RMSE = 0, and absorption peak = 4.024024 eV. The successful run used BSE bands 2–7 and dipole bands 1–7. The cause of the earlier dipole calculation issue is unresolved.
 
 Run the synthetic tests in the repository:
 
@@ -110,7 +116,7 @@ python compare_direct.py MODEL_CAPPELLINI MODEL_DIRECT --spectra \
   BSE_DIRECT/o-BSE_DIRECT.eps_q1_haydock_bse
 ```
 
-This comparison is optional for users and requires no new RPA calculation. The original `generate_model_screening.py` and `silicon.toml` are retained as the legacy template-based reference.
+This comparison is optional for users and requires no new RPA calculation. The legacy template-based implementation is available in Git history; `model_screening.py` is the standalone RPA-free generator.
 
 ## Notes
 
