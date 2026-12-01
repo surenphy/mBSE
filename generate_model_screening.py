@@ -10,7 +10,6 @@ All densities in the TOML file are in Angstrom^-3. Requires Python 3.11+
 @Author: Surender Kumar, email:surender.kumar@uni-jena.de
 """
 import argparse
-import hashlib
 import json
 from pathlib import Path
 import shutil
@@ -120,14 +119,6 @@ def rewrite_fragment(path, iq, diag):
             raise ValueError(f'Read-back verification failed: {path}')
 
 
-def sha256(path):
-    h = hashlib.sha256()
-    with path.open('rb') as f:
-        for block in iter(lambda: f.read(1024*1024), b''):
-            h.update(block)
-    return h.hexdigest()
-
-
 def read_config(path):
     """One [screening] table per material; paths relative to the TOML file."""
     with path.open('rb') as f:
@@ -214,17 +205,13 @@ def main():
                       'material': a.material,
                       'kappa': a.kappa, 'density_angstrom^-3': a.density, 'alpha': a.alpha,
                       'ng': len(G), 'nq': len(q), 'template': str(a.template.resolve()),
-                      'save': str(a.save.resolve()), 'template_header_sha256': sha256(header),
-                      'ns_db1_sha256': sha256(a.save/'ns.db1')}
+                      'save': str(a.save.resolve())}
         shutil.copyfile(args.config, a.output/'screening_input.toml')
         (a.output/'model_parameters.json').write_text(json.dumps(provenance, indent=2)+'\n')
-        for f in a.output.iterdir():
-            f.chmod(0o444)
-        a.output.chmod(0o555)
     except Exception:
         print(f'Generation failed; incomplete output retained at {a.output}. Do not use it.', file=sys.stderr)
         raise
-    print(f'Created read-only model database: {a.output} ({len(q)} q-points, {len(G)} G-vectors)')
+    print(f'Created model database: {a.output} ({len(q)} q-points, {len(G)} G-vectors)')
     print(f'Gamma epsilon={diagnostics[0][2]:.8g}, X_00={diagnostics[0][3]:.8g}')
 
 
