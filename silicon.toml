@@ -1,0 +1,13 @@
+[screening]
+material = "Si"
+
+# Paths are relative to this TOML file (absolute paths also work).
+save = "SAVE"
+template = "TEMPLATE_59_NEW"
+output = "MODEL_CAPPELLINI"
+
+# Material-specific bulk parameters.
+kappa = 11.3          # Electronic dielectric constant (dimensionless)
+density_ang3 = 0.20   # Valence electron density (electrons / angstrom^3)
+alpha = 1.5           # Cappellini parameter (dimensionless)
+constant = false     # true: constant dielectric instead of Cappellini
