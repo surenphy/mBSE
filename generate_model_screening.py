@@ -218,9 +218,6 @@ def main():
                       'ns_db1_sha256': sha256(a.save/'ns.db1')}
         shutil.copyfile(args.config, a.output/'screening_input.toml')
         (a.output/'model_parameters.json').write_text(json.dumps(provenance, indent=2)+'\n')
-        with (a.output/'SHA256SUMS').open('w') as f:
-            for src in files:
-                f.write(f'{sha256(a.output/src.name)}  {src.name}\n')
         for f in a.output.iterdir():
             f.chmod(0o444)
         a.output.chmod(0o555)
@@ -229,7 +226,6 @@ def main():
         raise
     print(f'Created read-only model database: {a.output} ({len(q)} q-points, {len(G)} G-vectors)')
     print(f'Gamma epsilon={diagnostics[0][2]:.8g}, X_00={diagnostics[0][3]:.8g}')
-    print(f'Check with: (cd "{a.output}" && sha256sum -c SHA256SUMS)')
 
 
 if __name__ == '__main__':
