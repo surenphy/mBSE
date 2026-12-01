@@ -6,6 +6,8 @@ No original databases are modified. Only fragmented, untruncated bulk screening
 is supported. Run: python generate_model_screening.py material.toml
 All densities in the TOML file are in Angstrom^-3. Requires Python 3.11+
 (or Python 3.8+ with tomli installed).
+
+@Author: Surender Kumar, email:surender.kumar@uni-jena.de
 """
 import argparse
 import hashlib
