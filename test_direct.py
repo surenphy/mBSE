@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from pathlib import Path
 import numpy as np
-import generate_model_screening_direct as m
+import model_screening as m
 
 try:
     from netCDF4 import Dataset
