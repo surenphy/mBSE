@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Generate static 3D model screening from initialized Yambo 5.3 SAVE.
-
-No RPA calculation or em1s template is used. Requires numpy and netCDF4.
-Initial supported target: Yambo 5.3.0 r23927, spin-unpolarized insulators,
-full uniform k/q grids, untruncated Coulomb interaction, default gauge.
+Requires numpy and netCDF4. Initial supported target: Yambo 5.3.0
+implementation based on dielectric model of Cappellini et al., Phys. Rev. B 47, 9892–9895 (1993).
+@Author: Surender Kumar, surender.kumar@uni-jena.de
 """
 import argparse
 import json
