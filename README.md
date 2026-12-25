@@ -1,6 +1,6 @@
 # mBSE
 
-Analytical, diagonal dielectric screening for bulk Bethe–Salpeter equation (BSE) calculations with Yambo, based on the dielectric model of Cappellini et al., [*Phys. Rev. B* **47**, 9892–9895 (1993)](https://doi.org/10.1103/PhysRevB.47.9892).
+Analytical, diagonal dielectric screening for bulk Bethe–Salpeter equation (BSE) calculations with Yambo, using either the Gaussian dielectric model employed in VASP mBSE or the model of Cappellini et al., [*Phys. Rev. B* **47**, 9892–9895 (1993)](https://doi.org/10.1103/PhysRevB.47.9892).
 
 **Workflow:** DFT → `p2y` → Yambo initialization → mBSE → Yambo BSE. No RPA screening calculation or template is required.
 
@@ -40,7 +40,27 @@ xc_label = "Perdew, Burke & Ernzerhof(X)+Perdew, Burke & Ernzerhof(C)"
 compression = 0
 ```
 
-Use the actual complete G-shell size in Yambo, a material-specific electronic dielectric constant and valence density (electrons/Å³). Set `xc_label` to the DFT XC description in your Yambo report. For constant dielectric screening, set `constant = true`. Paths are relative to the TOML file.
+Use the actual complete G-shell size in Yambo, a material-specific electronic dielectric constant and valence density (electrons/Å³). The default `model = "cappellini"` preserves existing input files. Set `xc_label` to the DFT XC description in your Yambo report. For constant dielectric screening, set `constant = true` with the Cappellini model. Paths are relative to the TOML file.
+
+### VASP-style mBSE (Gaussian screening)
+
+Select `model = "vasp_mbse"` in `[screening]` to evaluate the static inverse dielectric function used in [VASP model BSE](https://vasp.at/wiki/Improving_the_dielectric_function):
+
+$\epsilon^{-1}_{GG'}(\mathbf q)=\delta_{GG'}\left[1-(1-1/\kappa)\exp\left(-\frac{|\mathbf q+\mathbf G|^2}{4\lambda^2}\right)\right].$
+
+Example: use `silicon_vasp_mbse.toml`, which sets
+
+```toml
+model = "vasp_mbse"
+kappa = 12.048192771084338  # epsilon_inf = 1/AEXX; illustrative VASP Si AEXX=0.083
+lambda_ang_inv = 1.22      # HFSCREEN in angstrom^-1
+```
+
+Internally, lambda is converted to bohr^-1 by multiplying by 0.529177210903, matching the units of the Cartesian `|q+G|` used by the generator. `kappa >= 1` and positive `lambda_ang_inv` are required. No electron-density or Cappellini alpha input is needed (remove `density_ang3` and `alpha`); `constant` must be false. Use material-specific or fitted parameters rather than treating this silicon example as universal.
+
+Both models write the same Yambo diagonal static `X = epsilon^-1 - I` database. The VASP-style model reproduces the **screening formula**, not the complete VASP BSE calculation; Coulomb-head integration, band energies, exchange and k-grid convergence remain Yambo settings. Microscopic off-diagonal local-field effects in the screened interaction are not included.
+
+Run `python model_screening.py silicon_vasp_mbse.toml --check` to validate the input and SAVE, then run without `--check` to generate the model database.
 
 ```bash
 python model_screening.py silicon_direct.toml --check
@@ -93,6 +113,15 @@ grep -E 'RD.*ndb.em1s|Game Over' BSE_DIRECT/r-*
 Confirm Yambo reads the new model header and fragments without incompatibility errors. The spectrum is written to `BSE_DIRECT/o-BSE_DIRECT.eps_q1_haydock_bse` (energy in column 1, Im ε in column 2).
 
 ## 4. Regression test (development only)
+
+Run the screening formula, input-validation, legacy-fixture, and NetCDF fragment tests:
+
+```bash
+python -m unittest discover -s tests -p test_model_screening.py -v
+```
+
+The NetCDF fragment test is skipped if `netCDF4` is not installed.
+
 
 The 8×8×8 silicon benchmark (29 irreducible q-points, 59 screening G-vectors) reproduced the template-based model exactly: maximum screening matrix difference = 0, spectral RMSE = 0, and absorption peak = 4.024024 eV. The successful run used BSE bands 2–7 and dipole bands 1–7. The cause of the earlier dipole calculation issue is unresolved.
 

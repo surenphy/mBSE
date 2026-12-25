@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Generate static 3D model screening from initialized Yambo 5.3 SAVE.
 Requires numpy and netCDF4. Initial supported target: Yambo 5.3.0
-implementation based on dielectric model of Cappellini et al., Phys. Rev. B 47, 9892–9895 (1993).
+Supports Cappellini et al., Phys. Rev. B 47, 9892–9895 (1993),
+and the diagonal Gaussian model used in VASP mBSE.
 
 @Author: Surender Kumar, surender.kumar@uni-jena.de
 """
@@ -28,6 +29,40 @@ def epsilon_3d(Q, kappa, density, alpha=1.5, constant=False):
     return 1 + 1/(1/(kappa-1) + alpha*Q**2/(4*kf/np.pi) + Q**4/(16*np.pi*n))
 
 
+def vasp_mbse_screening(Q, kappa, lambda_ang_inv):
+    """Return dielectric epsilon and Yambo epsilon^-1 - 1 for VASP mBSE.
+
+    Q is the Cartesian magnitude |q+G| in bohr^-1 (including 2*pi).
+    lambda_ang_inv is HFSCREEN in angstrom^-1. AEXX = 1/kappa.
+    The Gaussian is diagonal in G,G'; it does not model microscopic
+    off-diagonal local-field screening.
+    """
+    Q = np.asarray(Q, dtype=float)
+    if not np.isfinite(kappa) or kappa < 1:
+        raise ValueError('Require finite kappa >= 1')
+    if not np.isfinite(lambda_ang_inv) or lambda_ang_inv <= 0:
+        raise ValueError('Require finite positive lambda_ang_inv')
+    if not np.isfinite(Q).all() or np.any(Q < 0):
+        raise ValueError('Q must contain finite nonnegative magnitudes')
+    lambda_bohr_inv = lambda_ang_inv * BOHR_ANG
+    with np.errstate(over='ignore'):
+        x = (0.5 * Q / lambda_bohr_inv)**2
+    a = 1 / kappa
+    # Stable near Q=0 and at large Q. Keep X directly rather than
+    # subtracting 1 from an inverse dielectric already rounded to 1.
+    inv = a - (1 - a) * np.expm1(-x)
+    diag = -(1 - a) * np.exp(-x)
+    return 1 / inv, diag
+
+
+def screening_values(Q, c):
+    """Return epsilon and the diagonal Yambo X matrix elements."""
+    if c.get('model', 'cappellini') == 'vasp_mbse':
+        return vasp_mbse_screening(Q, c['kappa'], c['lambda_ang_inv'])
+    eps = epsilon_3d(Q, c['kappa'], c.get('density_ang3'), c['alpha'], c['constant'])
+    return eps, 1/eps - 1
+
+
 def read_config(path):
     with path.open('rb') as f:
         data = tomllib.load(f)
@@ -35,7 +70,7 @@ def read_config(path):
         raise ValueError('Expected one [screening] table')
     c = data['screening']
     allowed = {'material', 'save', 'output', 'ngvectors', 'kappa', 'density_ang3',
-               'alpha', 'constant', 'xc_label', 'compression'}
+               'alpha', 'constant', 'xc_label', 'compression', 'model', 'lambda_ang_inv'}
     if set(c) - allowed:
         raise ValueError(f'Unknown keys: {sorted(set(c)-allowed)}')
     for key in ('output', 'ngvectors', 'kappa', 'xc_label'):
@@ -49,7 +84,9 @@ def read_config(path):
     c['xc_label'].encode('ascii')
     if len(c['xc_label']) > 100:
         raise ValueError('xc_label must be at most 100 ASCII characters')
-    c.setdefault('alpha', 1.5)
+    c.setdefault('model', 'cappellini')
+    if not isinstance(c['model'], str) or c['model'] not in ('cappellini', 'vasp_mbse'):
+        raise ValueError("model must be 'cappellini' or 'vasp_mbse'")
     c.setdefault('constant', False)
     c.setdefault('compression', 0)
     if type(c['ngvectors']) is not int or c['ngvectors'] < 1:
@@ -58,13 +95,24 @@ def read_config(path):
         raise ValueError('compression must be an integer from 0 to 9')
     if type(c['constant']) is not bool:
         raise ValueError('constant must be true or false')
-    for key in ('kappa', 'alpha', 'density_ang3'):
+    for key in ('kappa', 'alpha', 'density_ang3', 'lambda_ang_inv'):
         if key in c and (type(c[key]) not in (int, float) or not np.isfinite(c[key])):
             raise ValueError(f'{key} must be finite and numeric')
-    if c['kappa'] < 1 or c['alpha'] < 0 or ('density_ang3' in c and c['density_ang3'] <= 0):
-        raise ValueError('Require kappa >= 1, alpha >= 0, and positive density')
-    if not c['constant'] and c['kappa'] > 1 and 'density_ang3' not in c:
-        raise ValueError('Cappellini requires density_ang3')
+    if c['kappa'] < 1:
+        raise ValueError('Require kappa >= 1')
+    if c['model'] == 'vasp_mbse':
+        if c['constant'] or {'alpha', 'density_ang3'} & c.keys():
+            raise ValueError('vasp_mbse requires constant=false and does not use alpha or density_ang3')
+        if 'lambda_ang_inv' not in c or c['lambda_ang_inv'] <= 0:
+            raise ValueError('vasp_mbse requires positive lambda_ang_inv (HFSCREEN in angstrom^-1)')
+    else:
+        if 'lambda_ang_inv' in c:
+            raise ValueError("lambda_ang_inv requires model='vasp_mbse'")
+        c.setdefault('alpha', 1.5)
+        if c['alpha'] < 0 or ('density_ang3' in c and c['density_ang3'] <= 0):
+            raise ValueError('Require alpha >= 0 and positive density')
+        if not c['constant'] and c['kappa'] > 1 and 'density_ang3' not in c:
+            raise ValueError('Cappellini requires density_ang3')
     for key in ('save', 'output'):
         c[key] = path.resolve().parent / c[key]
     return c
@@ -209,15 +257,24 @@ def main():
         diag_head = []
         for iq, q in enumerate(m['q'],1):
             Q = np.linalg.norm(2*np.pi*(q+m['g'])/m['alat'],axis=1)
-            eps = epsilon_3d(Q,c['kappa'],c.get('density_ang3'),c['alpha'],c['constant'])
-            if not np.isfinite(eps).all() or np.any(eps < 1):
+            eps, x_diag = screening_values(Q, c)
+            if (not np.isfinite(eps).all() or np.any(eps < 1)
+                    or not np.isfinite(x_diag).all()
+                    or np.any(x_diag < -1) or np.any(x_diag > 0)):
                 raise ValueError('Invalid model dielectric function')
-            diag = (1/eps-1).astype(np.float32)
+            diag = x_diag.astype(np.float32)
             write_fragment(out/f'ndb.em1s_fragment_{iq}',iq,diag,c['compression'],Dataset)
             diag_head.append((iq,Q[0],eps[0],diag[0]))
         np.savetxt(out/'model_head.dat',diag_head,header='iq |q|_bohr^-1 epsilon_00 X_00')
         shutil.copyfile(a.config,out/'screening_input.toml')
-        (out/'model_parameters.json').write_text(json.dumps({**c,'nq':m['nq'], 'yambo_revision':m['revision'], 'source':'initialized SAVE (no RPA)'},default=str,indent=2)+'\n')
+        parameters = {**c, 'nq': m['nq'], 'yambo_revision': m['revision'],
+                      'source': 'initialized SAVE (no RPA)'}
+        if c['model'] == 'vasp_mbse':
+            parameters.update(lambda_bohr_inv=c['lambda_ang_inv'] * BOHR_ANG,
+                              aexx=1/c['kappa'],
+                              dielectric_matrix='diagonal',
+                              reference='https://vasp.at/wiki/Improving_the_dielectric_function')
+        (out/'model_parameters.json').write_text(json.dumps(parameters,default=str,indent=2)+'\n')
     except Exception:
         print(f'Generation failed: {out} is incomplete. Do not use it.',file=sys.stderr)
         raise

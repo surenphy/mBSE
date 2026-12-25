@@ -1,0 +1,11 @@
+[screening]
+material = "Si"
+save = "SAVE"
+output = "MODEL_VASP_MBSE"
+ngvectors = 59
+model = "vasp_mbse"
+# Illustrative parameters from the VASP model BSE silicon example.
+kappa = 12.048192771084338  # epsilon_inf = 1/AEXX (AEXX=0.083)
+lambda_ang_inv = 1.22      # HFSCREEN, angstrom^-1
+xc_label = "Perdew, Burke & Ernzerhof(X)+Perdew, Burke & Ernzerhof(C)"
+compression = 0
